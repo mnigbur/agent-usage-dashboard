@@ -1,0 +1,6 @@
+{
+  "asOf": "2026-12-01",
+  "about": "Hand-entered overrides, in the same format as model-prices.json. A model listed here wins over the snapshot, so add only what the snapshot lacks or gets wrong, and say where each price came from in its source field. snapshot-prices never touches this file.",
+  "unit": "USD per 1M tokens",
+  "models": {}
+}

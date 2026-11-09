@@ -1,0 +1,9 @@
+[Unit]
+Description=Import agent session data into Agent Usage Dashboard
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+ExecStart=@BUN@ src/ingest/cli.ts
+Nice=10
+IOSchedulingClass=idle

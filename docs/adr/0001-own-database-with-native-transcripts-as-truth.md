@@ -1,0 +1,5 @@
+# Own database, with native transcripts as the source of truth
+
+The dashboard imports native transcripts from Claude Code, Codex, and Antigravity CLI (`agy`) into its own local SQLite database and keeps those records after the originals are pruned (for example, Claude Code retains only about 30 days by default). Tokens, API-Equivalent Cost, and Tool Calls always come from the native transcripts. Orchestrators contribute only orchestration facts: T3 Code adds Threads, lineage, subagent status, pull request state, and Claude Code Turn Failures; Orca adds Threads, worker lineage, and opened pull requests. Orchestrator usage figures would be incomplete (missing Subagent Runs or Sessions run outside the orchestrator) and combining them with native records would double-count.
+
+The database stores metadata and short, credential-masked, truncated error messages only. Full prompts, tool inputs, and tool outputs are read from the original files on demand for display and never copied, so secrets in transcripts are not duplicated into the dashboard database.

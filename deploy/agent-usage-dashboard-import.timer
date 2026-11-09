@@ -1,0 +1,10 @@
+[Unit]
+Description=Import agent session data every 15 minutes
+
+[Timer]
+# Wall-clock schedule: a boot-relative trigger never fires when the user session starts late.
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

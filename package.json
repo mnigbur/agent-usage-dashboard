@@ -1,0 +1,32 @@
+{
+  "name": "agent-usage-dashboard",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mnigbur/agent-usage-dashboard.git"
+  },
+  "engines": {
+    "bun": ">=1.4"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "bun src/server/index.ts",
+    "import": "bun src/ingest/cli.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "snapshot-prices": "bun scripts/snapshot-prices.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/orbitron": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

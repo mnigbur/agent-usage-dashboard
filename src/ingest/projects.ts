@@ -1,0 +1,115 @@
+import { existsSync } from "node:fs";
+import { basename, dirname } from "node:path";
+import { expandHome, type CheckoutLayout } from "../config.ts";
+
+export interface ProjectResolution {
+  project: string;
+  worktree: string | null;
+}
+
+export interface GitProbe {
+  /** Top of the main checkout for a directory that still exists inside a repository. */
+  repositoryRoot(cwd: string): string | null;
+  remoteName(root: string): string | null;
+}
+
+export const realGit: GitProbe = {
+  repositoryRoot(cwd) {
+    if (!existsSync(cwd)) return null;
+    const result = Bun.spawnSync(["git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], { stderr: "ignore" });
+    if (!result.success) return null;
+    const dir = result.stdout.toString().trim();
+    return dir.endsWith("/.git") ? dirname(dir) : null;
+  },
+  remoteName(root) {
+    const result = Bun.spawnSync(["git", "-C", root, "remote", "get-url", "origin"], { stderr: "ignore" });
+    if (!result.success) return null;
+    const url = result.stdout.toString().trim().replace(/\.git$/, "").replace(/\/$/, "");
+    return url ? (url.split(/[/:]/).pop() ?? null) : null;
+  },
+};
+
+/** A checkout layout turned into a matcher for working directories. */
+export interface CompiledLayout {
+  pattern: RegExp;
+  worktree: boolean;
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Compiles a layout path: {root} captures the enclosing repository folder, {project} one folder named after it, * any one folder. */
+export function compileLayout(layout: CheckoutLayout, home: string): CompiledLayout {
+  const path = expandHome(layout.path, home);
+  let source = "^";
+  for (const part of path.split(/(\{root\}|\{project\}|\*)/)) {
+    if (part === "{root}") source += "(?<root>.*?)";
+    else if (part === "{project}") source += "(?<project>[^/]+)";
+    else if (part === "*") source += "[^/]+";
+    else source += escapeRegExp(part);
+  }
+  return { pattern: new RegExp(`${source}(?:/|$)`), worktree: layout.worktree };
+}
+
+/** The first layout that holds `cwd`, yielding the repository's folder or just its name. */
+function managedCheckout(cwd: string, layouts: CompiledLayout[]): { root?: string; name?: string; isWorktree: boolean } | null {
+  for (const layout of layouts) {
+    const groups = layout.pattern.exec(cwd)?.groups;
+    if (!groups) continue;
+    if (groups.root) return { root: groups.root, isWorktree: layout.worktree };
+    if (groups.project) return { name: groups.project, isWorktree: layout.worktree };
+  }
+  return null;
+}
+
+/** Decides which Project a working directory belongs to, including directories that have since been deleted. */
+export class ProjectResolver {
+  private readonly nameByLower = new Map<string, string>();
+  private readonly knownRoots = new Map<string, string>();
+
+  private readonly layouts: CompiledLayout[];
+
+  constructor(private readonly home: string, private readonly git: GitProbe, knownRepositoryRoots: string[], layouts: CheckoutLayout[]) {
+    this.layouts = layouts.map((layout) => compileLayout(layout, home));
+    for (const root of knownRepositoryRoots) this.learn(root);
+  }
+
+  private learn(root: string): string {
+    const known = this.knownRoots.get(root);
+    if (known) return known;
+    const raw = this.git.remoteName(root) ?? basename(root);
+    const canonical = this.nameByLower.get(raw.toLowerCase()) ?? raw;
+    this.nameByLower.set(raw.toLowerCase(), canonical);
+    this.nameByLower.set(basename(root).toLowerCase(), canonical);
+    this.knownRoots.set(root, canonical);
+    return canonical;
+  }
+
+  private enclosingKnownRoot(cwd: string): string | null {
+    let best: string | null = null;
+    for (const root of this.knownRoots.keys()) {
+      if ((cwd === root || cwd.startsWith(`${root}/`)) && (best === null || root.length > best.length)) best = root;
+    }
+    return best;
+  }
+
+  resolve(cwd: string): ProjectResolution {
+    const managed = managedCheckout(cwd, this.layouts);
+    const worktree = managed?.isWorktree ? cwd : null;
+    if (managed?.root) {
+      const root = this.git.repositoryRoot(managed.root) ?? managed.root;
+      return { project: this.learn(root), worktree };
+    }
+    if (managed?.name) {
+      const fromGit = this.git.repositoryRoot(cwd);
+      if (fromGit) return { project: this.learn(fromGit), worktree };
+      const known = this.nameByLower.get(managed.name.toLowerCase());
+      if (known) return { project: known, worktree };
+      if (managed.isWorktree) return { project: managed.name, worktree };
+    }
+    const root = this.git.repositoryRoot(cwd);
+    if (root) return { project: this.learn(root), worktree: null };
+    const enclosing = this.enclosingKnownRoot(cwd);
+    if (enclosing) return { project: this.knownRoots.get(enclosing)!, worktree: null };
+    return { project: cwd.replace(this.home, "~"), worktree: null };
+  }
+}
