@@ -37,17 +37,26 @@ export interface CompiledLayout {
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Compiles a layout path: {root} captures the enclosing repository folder, {project} one folder named after it, * any one folder. */
-export function compileLayout(layout: CheckoutLayout, home: string): CompiledLayout {
-  const path = expandHome(layout.path, home);
+/** Turns a configured path into a matcher for it and everything below: {root} captures the enclosing repository folder, {project} one folder named after it, * any one folder. */
+function compilePath(path: string, home: string): RegExp {
   let source = "^";
-  for (const part of path.split(/(\{root\}|\{project\}|\*)/)) {
+  for (const part of expandHome(path, home).split(/(\{root\}|\{project\}|\*)/)) {
     if (part === "{root}") source += "(?<root>.*?)";
     else if (part === "{project}") source += "(?<project>[^/]+)";
     else if (part === "*") source += "[^/]+";
     else source += escapeRegExp(part);
   }
-  return { pattern: new RegExp(`${source}(?:/|$)`), worktree: layout.worktree };
+  return new RegExp(`${source}(?:/|$)`);
+}
+
+export function compileLayout(layout: CheckoutLayout, home: string): CompiledLayout {
+  return { pattern: compilePath(layout.path, home), worktree: layout.worktree };
+}
+
+/** Folders outside any repository that count as one named Project, such as a tool's scratch folders. */
+export interface ProjectFolder {
+  project: string;
+  path: string;
 }
 
 /** The first layout that holds `cwd`, yielding the repository's folder or just its name. */
@@ -67,9 +76,11 @@ export class ProjectResolver {
   private readonly knownRoots = new Map<string, string>();
 
   private readonly layouts: CompiledLayout[];
+  private readonly folders: Array<{ project: string; pattern: RegExp }>;
 
-  constructor(private readonly home: string, private readonly git: GitProbe, knownRepositoryRoots: string[], layouts: CheckoutLayout[]) {
+  constructor(private readonly home: string, private readonly git: GitProbe, knownRepositoryRoots: string[], layouts: CheckoutLayout[], folders: ProjectFolder[] = []) {
     this.layouts = layouts.map((layout) => compileLayout(layout, home));
+    this.folders = folders.map(({ project, path }) => ({ project, pattern: compilePath(path, home) }));
     for (const root of knownRepositoryRoots) this.learn(root);
   }
 
@@ -110,6 +121,8 @@ export class ProjectResolver {
     if (root) return { project: this.learn(root), worktree: null };
     const enclosing = this.enclosingKnownRoot(cwd);
     if (enclosing) return { project: this.knownRoots.get(enclosing)!, worktree: null };
+    const folder = this.folders.find(({ pattern }) => pattern.test(cwd));
+    if (folder) return { project: folder.project, worktree: null };
     return { project: cwd.replace(this.home, "~"), worktree: null };
   }
 }

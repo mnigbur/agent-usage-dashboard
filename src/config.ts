@@ -18,6 +18,7 @@ export interface Settings {
   };
   checkoutLayouts: Record<string, CheckoutLayout | null>;
   projectAliases: Record<string, string[]>;
+  projectFolders: Record<string, string[] | null>;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -75,5 +76,10 @@ export const paths = {
 
 /** The checkout layouts in use, in the order config lists them. */
 export const checkoutLayouts: CheckoutLayout[] = Object.values(settings.checkoutLayouts).filter((layout): layout is CheckoutLayout => layout !== null);
+
+/** Folders outside any repository whose Sessions count as one Project; see projectFoldersAbout in config.json. */
+export const projectFolders: Array<{ project: string; path: string }> = Object.entries(settings.projectFolders ?? {}).flatMap(([project, folders]) =>
+  (folders ?? []).map((path) => ({ project, path })),
+);
 
 export const PORT = Number(process.env.AGENT_USAGE_DASHBOARD_PORT ?? 4317);

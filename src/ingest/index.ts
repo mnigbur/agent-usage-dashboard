@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { closeSync, existsSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { checkoutLayouts, paths, settings } from "../config.ts";
+import { checkoutLayouts, paths, projectFolders, settings } from "../config.ts";
 import { openDatabase, openReadOnly } from "../db.ts";
 import { codexOrigin, sanitize } from "../domain/classify.ts";
 import { estimateCost, ratesOf } from "../domain/pricing.ts";
@@ -492,9 +492,13 @@ class Importer {
       }
       t3.close();
     }
-    const resolver = new ProjectResolver(paths.home, realGit, known, checkoutLayouts);
+    const resolver = new ProjectResolver(paths.home, realGit, known, checkoutLayouts, projectFolders);
     // Directories that exist are resolved first, so their repository names are known when matching deleted worktrees.
-    const unresolved = this.db.query<{ cwd: string }, []>("SELECT DISTINCT cwd FROM sessions WHERE cwd IS NOT NULL AND cwd NOT IN (SELECT cwd FROM project_map)").all().map((r) => r.cwd);
+    // A directory that resolved to no Project but its own path is tried again, so a layout or folder added to config later still applies.
+    const unresolved = this.db
+      .query<{ cwd: string }, []>("SELECT DISTINCT cwd FROM sessions WHERE cwd IS NOT NULL AND cwd NOT IN (SELECT cwd FROM project_map WHERE project NOT LIKE '/%' AND project NOT LIKE '~%')")
+      .all()
+      .map((r) => r.cwd);
     unresolved.sort((a, b) => Number(existsSync(b)) - Number(existsSync(a)));
     const insert = this.db.query("INSERT OR REPLACE INTO project_map (cwd,project,worktree) VALUES (?,?,?)");
     this.db.transaction(() => {

@@ -225,6 +225,17 @@ describe("Project resolution", () => {
   test("a directory outside any repository is its own Project", () => {
     expect(resolver().resolve("/h/.t3/scratch/a").project).toBe("~/.t3/scratch/a");
   });
+  test("configured folders gather the directories below them into one Project", () => {
+    const r = new ProjectResolver(home, git, ["/h/Work/Repo"], layouts, [
+      { project: "(scratch)", path: "~/.t3/scratch" },
+      { project: "(scratchpads)", path: "/tmp/claude-*" },
+    ]);
+    expect(r.resolve("/h/.t3/scratch/a").project).toBe("(scratch)");
+    expect(r.resolve("/h/.t3/scratch/b/deeper").project).toBe("(scratch)");
+    expect(r.resolve("/tmp/claude-1000/x/scratchpad").project).toBe("(scratchpads)");
+    expect(r.resolve("/h/.t3/scratchy").project).toBe("~/.t3/scratchy");
+    expect(r.resolve("/h/Work/Repo/sub").project).toBe("Repo");
+  });
 });
 
 describe("Settings", () => {

@@ -27,5 +27,11 @@
     "orca-workspaces": { "path": "~/orca/workspaces/{project}", "worktree": true }
   },
   "projectAliasesAbout": "Projects to count as one. Each key is the name to show; its list holds earlier names of the same Project, such as before a repository was renamed. Matching ignores case, and names that differ only in case are merged without being listed. Also applies to the repository part of pull request names (owner/name). Takes effect on the next import.",
-  "projectAliases": {}
+  "projectAliases": {},
+  "projectFoldersAbout": "Folders outside any repository whose Sessions count as one Project, such as a tool's scratch folders, instead of one Project per folder. Each key is the name to show; its list holds folders, each covering everything below it. * is any single folder name. A repository inside one still counts as its own Project. Set a key to null in config.local.json to switch it off. Takes effect on the next import.",
+  "projectFolders": {
+    "(T3 scratch)": ["~/.t3/scratch"],
+    "(Claude scratchpads)": ["/tmp/claude-*", "~/.config/Claude/scratch-workspaces"],
+    "(claude-mem)": ["~/.claude-mem/observer-sessions"]
+  }
 }

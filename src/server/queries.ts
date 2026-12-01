@@ -124,7 +124,7 @@ export class Queries {
       sources: list("SELECT DISTINCT source v FROM sessions WHERE has_reply=1 ORDER BY 1"),
       origins: list("SELECT DISTINCT origin v FROM sessions WHERE has_reply=1 ORDER BY 1"),
       projects: list("SELECT project v FROM sessions WHERE has_reply=1 GROUP BY project ORDER BY SUM(cost) DESC"),
-      models: list("SELECT model v FROM usage GROUP BY model ORDER BY SUM(cost) DESC"),
+      models: list("SELECT DISTINCT model v FROM usage ORDER BY model COLLATE NOCASE"),
       modelOrder: this.modelOrder(),
       efforts: list("SELECT DISTINCT effort v FROM usage WHERE effort IS NOT NULL").sort((a, b) => effortRank(a) - effortRank(b)),
     };

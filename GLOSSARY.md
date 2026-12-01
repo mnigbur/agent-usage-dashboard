@@ -39,7 +39,7 @@ _Avoid_: Tool type, tool group
 ### How work is grouped
 
 **Project**:
-A repository, including all of its worktrees and earlier names. Names that differ only in case are one Project. A directory outside any repository is its own Project.
+A repository, including all of its worktrees and earlier names. Names that differ only in case are one Project. A directory outside any repository is its own Project, unless it sits in a configured project folder such as a tool's scratch folder, which counts as one Project.
 _Avoid_: Workspace, repo, cwd
 
 **Origin**:
