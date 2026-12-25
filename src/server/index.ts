@@ -27,7 +27,7 @@ function json(data: unknown, status = 200): Response {
 function startImport(): boolean {
   if (importing) return false;
   importing = true;
-  const child = Bun.spawn(["bun", resolve(import.meta.dir, "../ingest/cli.ts")], { stdout: "ignore", stderr: "ignore" });
+  const child = Bun.spawn([process.execPath, resolve(import.meta.dir, "../ingest/cli.ts")], { stdout: "ignore", stderr: "ignore" });
   child.exited.finally(() => {
     importing = false;
   });

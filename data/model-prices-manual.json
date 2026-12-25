@@ -1,6 +1,12 @@
 {
-  "asOf": "2026-12-01",
+  "asOf": "2026-12-25",
   "about": "Hand-entered overrides, in the same format as model-prices.json. A model listed here wins over the snapshot, so add only what the snapshot lacks or gets wrong, and say where each price came from in its source field. snapshot-prices never touches this file.",
   "unit": "USD per 1M tokens",
-  "models": {}
+  "models": {
+    "claude-opus-5-5-high": {"input":4,"output":20,"cacheRead":0.2,"cacheWrite":5,"source":"Antigravity CLI id for Claude Opus 5.5 (High); price of claude-opus-5-5 in model-prices.json"},
+    "gemini-4-helium": {"input":1.5,"output":7.5,"cacheRead":0.075,"cacheWrite":1.5,"source":"Antigravity CLI id for Gemini Helium; price of gemini-helium at https://aistudio.google.com/docs/pricing"},
+    "gemini-4-hydrogen-tiered-high": {"input":1.5,"output":7.5,"cacheRead":0.075,"cacheWrite":1.5,"source":"Antigravity CLI id for Gemini 4 Hydrogen (High); price of gemini-4-hydrogen at https://aistudio.google.com/docs/pricing"},
+    "gemini-4-neon-c": {"input":3,"output":15,"cacheRead":0.15,"cacheWrite":3,"source":"Antigravity CLI id for Gemini 4 Neon; price of gemini-4-neon at https://aistudio.google.com/docs/pricing"},
+    "gemini-4-neon-h": {"input":3,"output":15,"cacheRead":0.15,"cacheWrite":3,"source":"Antigravity CLI id for Gemini 4 Neon; price of gemini-4-neon at https://aistudio.google.com/docs/pricing"}
+  }
 }

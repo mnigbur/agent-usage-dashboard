@@ -40,7 +40,7 @@ Costs are always **API-Equivalent Cost**: what the tokens would have cost at pub
 
 - [Bun](https://bun.sh) 1.4 or later
 - `git` on your `PATH`, used to resolve which repository a Session belongs to
-- Linux with `systemd` for the optional background import timer (the dashboard itself runs anywhere Bun does, though it has so far only been tested on Linux)
+- Linux with `systemd` for the optional background import timer and server service (the dashboard itself runs anywhere Bun does, though it has so far only been tested on Linux)
 
 ## Quick start
 
@@ -51,6 +51,7 @@ bun install
 bun run import           # first import; can take a while with a long history
 bun start                # http://127.0.0.1:4317
 scripts/install-timer.sh # optional: import new data every 15 minutes (systemd user timer)
+scripts/install-server.sh # optional: keep the dashboard running from login on (systemd user service)
 ```
 
 Without the timer, run `bun run import` or click **Refresh now** in the top bar whenever you want fresh data.
