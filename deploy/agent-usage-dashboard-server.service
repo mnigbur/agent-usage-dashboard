@@ -1,0 +1,11 @@
+[Unit]
+Description=Agent Usage Dashboard server
+
+[Service]
+WorkingDirectory=@REPO@
+ExecStart=@BUN@ src/server/index.ts
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
