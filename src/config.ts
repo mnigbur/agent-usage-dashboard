@@ -8,17 +8,27 @@ export interface CheckoutLayout {
   worktree: boolean;
 }
 
+/** A folder whose Sessions count as one Project; see projectFoldersAbout in config.json. */
+export interface ProjectFolder {
+  project: string;
+  path: string;
+  /** Repositories inside count toward this Project too, instead of being their own. */
+  includeRepositories: boolean;
+}
+
+type ProjectFolderEntry = string | { path: string; includeRepositories?: boolean };
+
 export interface Settings {
   sources: {
     claude: { projects: string };
     codex: { sessions: string; state: string; history: string };
-    antigravity: { conversations: string; summaries: string; history: string };
+    antigravity: { conversations: string | string[]; summaries: string; history: string };
     orca: { sessions: string; orchestration: string };
     t3: { state: string };
   };
   checkoutLayouts: Record<string, CheckoutLayout | null>;
   projectAliases: Record<string, string[]>;
-  projectFolders: Record<string, string[] | null>;
+  projectFolders: Record<string, ProjectFolderEntry[] | null>;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -63,7 +73,7 @@ export const paths = {
   codexSessions: expandHome(codex.sessions),
   codexState: expandHome(codex.state),
   codexHistory: expandHome(codex.history),
-  agyConversations: expandHome(antigravity.conversations),
+  agyConversations: [antigravity.conversations].flat().map((path) => expandHome(path)),
   agySummaries: expandHome(antigravity.summaries),
   agyHistory: expandHome(antigravity.history),
   orcaSessions: expandHome(orca.sessions),
@@ -78,8 +88,11 @@ export const paths = {
 export const checkoutLayouts: CheckoutLayout[] = Object.values(settings.checkoutLayouts).filter((layout): layout is CheckoutLayout => layout !== null);
 
 /** Folders outside any repository whose Sessions count as one Project; see projectFoldersAbout in config.json. */
-export const projectFolders: Array<{ project: string; path: string }> = Object.entries(settings.projectFolders ?? {}).flatMap(([project, folders]) =>
-  (folders ?? []).map((path) => ({ project, path })),
-);
+export const readProjectFolders = (configured: Settings["projectFolders"] | undefined): ProjectFolder[] =>
+  Object.entries(configured ?? {}).flatMap(([project, folders]) =>
+    (folders ?? []).map((entry) => (typeof entry === "string" ? { project, path: entry, includeRepositories: false } : { project, path: entry.path, includeRepositories: entry.includeRepositories ?? false })),
+  );
+
+export const projectFolders = readProjectFolders(settings.projectFolders);
 
 export const PORT = Number(process.env.AGENT_USAGE_DASHBOARD_PORT ?? 4317);

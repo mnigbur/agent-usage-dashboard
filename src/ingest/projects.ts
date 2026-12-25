@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { expandHome, type CheckoutLayout } from "../config.ts";
+import { expandHome, type CheckoutLayout, type ProjectFolder } from "../config.ts";
 
 export interface ProjectResolution {
   project: string;
@@ -53,12 +53,6 @@ export function compileLayout(layout: CheckoutLayout, home: string): CompiledLay
   return { pattern: compilePath(layout.path, home), worktree: layout.worktree };
 }
 
-/** Folders outside any repository that count as one named Project, such as a tool's scratch folders. */
-export interface ProjectFolder {
-  project: string;
-  path: string;
-}
-
 /** The first layout that holds `cwd`, yielding the repository's folder or just its name. */
 function managedCheckout(cwd: string, layouts: CompiledLayout[]): { root?: string; name?: string; isWorktree: boolean } | null {
   for (const layout of layouts) {
@@ -76,11 +70,11 @@ export class ProjectResolver {
   private readonly knownRoots = new Map<string, string>();
 
   private readonly layouts: CompiledLayout[];
-  private readonly folders: Array<{ project: string; pattern: RegExp }>;
+  private readonly folders: Array<{ project: string; pattern: RegExp; includeRepositories: boolean }>;
 
   constructor(private readonly home: string, private readonly git: GitProbe, knownRepositoryRoots: string[], layouts: CheckoutLayout[], folders: ProjectFolder[] = []) {
     this.layouts = layouts.map((layout) => compileLayout(layout, home));
-    this.folders = folders.map(({ project, path }) => ({ project, pattern: compilePath(path, home) }));
+    this.folders = folders.map(({ project, path, includeRepositories }) => ({ project, pattern: compilePath(path, home), includeRepositories }));
     for (const root of knownRepositoryRoots) this.learn(root);
   }
 
@@ -103,7 +97,14 @@ export class ProjectResolver {
     return best;
   }
 
+  /** The Project of a configured folder that also takes in the repositories inside it. */
+  folderOverRepositories(cwd: string): string | null {
+    return this.folders.find(({ pattern, includeRepositories }) => includeRepositories && pattern.test(cwd))?.project ?? null;
+  }
+
   resolve(cwd: string): ProjectResolution {
+    const override = this.folderOverRepositories(cwd);
+    if (override) return { project: override, worktree: null };
     const managed = managedCheckout(cwd, this.layouts);
     const worktree = managed?.isWorktree ? cwd : null;
     if (managed?.root) {
