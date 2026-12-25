@@ -7,7 +7,7 @@ import { ClaudeTranscriptParser } from "../src/ingest/claude.ts";
 import { rootThread, RolloutParser, summarizeCodexItems } from "../src/ingest/codex.ts";
 import { ProjectResolver, type GitProbe } from "../src/ingest/projects.ts";
 import { ProjectNames } from "../src/domain/project-names.ts";
-import { mergeSettings } from "../src/config.ts";
+import { mergeSettings, readProjectFolders } from "../src/config.ts";
 
 const T = "2026-11-01T10:00:00.000Z";
 const later = (seconds: number) => new Date(Date.parse(T) + seconds * 1000).toISOString();
@@ -227,14 +227,22 @@ describe("Project resolution", () => {
   });
   test("configured folders gather the directories below them into one Project", () => {
     const r = new ProjectResolver(home, git, ["/h/Work/Repo"], layouts, [
-      { project: "(scratch)", path: "~/.t3/scratch" },
-      { project: "(scratchpads)", path: "/tmp/claude-*" },
+      { project: "(scratch)", path: "~/.t3/scratch", includeRepositories: false },
+      { project: "(scratchpads)", path: "/tmp/claude-*", includeRepositories: false },
     ]);
     expect(r.resolve("/h/.t3/scratch/a").project).toBe("(scratch)");
     expect(r.resolve("/h/.t3/scratch/b/deeper").project).toBe("(scratch)");
     expect(r.resolve("/tmp/claude-1000/x/scratchpad").project).toBe("(scratchpads)");
     expect(r.resolve("/h/.t3/scratchy").project).toBe("~/.t3/scratchy");
     expect(r.resolve("/h/Work/Repo/sub").project).toBe("Repo");
+  });
+  test("a folder that includes repositories wins over the ones inside it", () => {
+    const folder = { project: "evals", path: "/h/Work/Repo/runs" };
+    const plain = new ProjectResolver(home, git, [], layouts, [{ ...folder, includeRepositories: false }]);
+    const including = new ProjectResolver(home, git, [], layouts, [{ ...folder, includeRepositories: true }]);
+    expect(plain.resolve("/h/Work/Repo/runs/r1").project).toBe("Repo");
+    expect(including.resolve("/h/Work/Repo/runs/r1")).toEqual({ project: "evals", worktree: null });
+    expect(including.resolve("/h/Work/Repo/sub").project).toBe("Repo");
   });
 });
 
@@ -244,6 +252,13 @@ describe("Settings", () => {
     const local = { sources: { t3: { state: "c" } }, checkoutLayouts: { x: null }, projectAliases: { A: ["B"] } };
     expect(mergeSettings(base, local)).toEqual({ sources: { t3: { state: "c" }, orca: { sessions: "b" } }, checkoutLayouts: { x: null }, projectAliases: { A: ["B"] } });
   });
+});
+
+test("project folders are paths or objects, and null switches one off", () => {
+  expect(readProjectFolders({ a: ["~/x", { path: "~/y", includeRepositories: true }], b: null })).toEqual([
+    { project: "a", path: "~/x", includeRepositories: false },
+    { project: "a", path: "~/y", includeRepositories: true },
+  ]);
 });
 
 describe("Project names", () => {

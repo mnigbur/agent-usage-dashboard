@@ -271,7 +271,16 @@ class Importer {
   }
 
   importAgy(): void {
-    if (!existsSync(paths.agyConversations)) return;
+    // Orca keeps the conversations of its own Antigravity chats in a separate folder. An id found in two folders counts once.
+    const files = new Map<string, string>();
+    for (const folder of paths.agyConversations) {
+      if (!existsSync(folder)) continue;
+      for (const name of new Bun.Glob("*.db").scanSync({ cwd: folder, onlyFiles: true })) {
+        const id = name.replace(/\.db$/, "");
+        if (!files.has(id)) files.set(id, join(folder, name));
+      }
+    }
+    if (!files.size) return;
     const summaries = new Map<string, any>();
     const parents = new Map<string, string | null>();
     if (existsSync(paths.agySummaries)) {
@@ -298,11 +307,8 @@ class Importer {
         } catch {}
       }
     }
-    const files = [...new Bun.Glob("*.db").scanSync({ cwd: paths.agyConversations, onlyFiles: true })];
-    for (const name of files) parents.set(name.replace(/\.db$/, ""), parents.get(name.replace(/\.db$/, "")) ?? null);
-    for (const name of files) {
-      const id = name.replace(/\.db$/, "");
-      const path = join(paths.agyConversations, name);
+    for (const id of files.keys()) parents.set(id, parents.get(id) ?? null);
+    for (const [id, path] of files) {
       const stat = statSync(path, { throwIfNoEntry: false });
       if (!stat) continue;
       const wal = statSync(`${path}-wal`, { throwIfNoEntry: false });
@@ -325,7 +331,6 @@ class Importer {
         conversation.close();
       }
       this.noteIssue("agy", "unreadable rows", parsed.badLines);
-      if (!summary) this.noteIssue("agy", "conversation without summary");
       const f = parsed.facts;
       const isSubagent = root !== id;
       const sessionId = `agy:${root}`;
@@ -335,6 +340,14 @@ class Importer {
         const first = JSON.parse(summary?.workspace_uris ?? "[]")[0];
         if (typeof first === "string" && first.startsWith("file://")) cwd = decodeURIComponent(first.slice("file://".length));
       } catch {}
+      // Conversations run over ACP, as in Orca chats, have no summary but keep their folder in a .meta file.
+      if (!summary) {
+        try {
+          const meta = JSON.parse(readFileSync(path.replace(/\.db$/, ".meta"), "utf8"));
+          if (typeof meta.cwd === "string") cwd = meta.cwd;
+        } catch {}
+        if (!cwd) this.noteIssue("agy", "conversation without summary");
+      }
       this.db.transaction(() => {
         this.clearFile(path);
         if (isSubagent) {
@@ -495,9 +508,15 @@ class Importer {
     const resolver = new ProjectResolver(paths.home, realGit, known, checkoutLayouts, projectFolders);
     // Directories that exist are resolved first, so their repository names are known when matching deleted worktrees.
     // A directory that resolved to no Project but its own path is tried again, so a layout or folder added to config later still applies.
+    // So is one in a folder that takes in repositories, which may have been stored under its repository's name.
     const unresolved = this.db
-      .query<{ cwd: string }, []>("SELECT DISTINCT cwd FROM sessions WHERE cwd IS NOT NULL AND cwd NOT IN (SELECT cwd FROM project_map WHERE project NOT LIKE '/%' AND project NOT LIKE '~%')")
+      .query<{ cwd: string; project: string | null }, []>("SELECT DISTINCT s.cwd, m.project FROM sessions s LEFT JOIN project_map m ON m.cwd = s.cwd WHERE s.cwd IS NOT NULL")
       .all()
+      .filter(({ cwd, project }) => {
+        if (project === null || /^[/~]/.test(project)) return true;
+        const folder = resolver.folderOverRepositories(cwd);
+        return folder !== null && folder !== project;
+      })
       .map((r) => r.cwd);
     unresolved.sort((a, b) => Number(existsSync(b)) - Number(existsSync(a)));
     const insert = this.db.query("INSERT OR REPLACE INTO project_map (cwd,project,worktree) VALUES (?,?,?)");

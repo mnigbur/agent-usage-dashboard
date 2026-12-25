@@ -28,7 +28,7 @@ Every chart has a **Table** toggle, and the UI includes both **Cyberpunk** and *
 | --- | --- | --- |
 | Claude Code | Sessions, Turns, tokens, Tool Calls, Subagent Runs, linked pull requests | `~/.claude/projects` |
 | Codex | Sessions, Turns, tokens, Tool Calls, Subagent Runs | `~/.codex` |
-| Antigravity CLI (`agy`) | Sessions, Turns, tokens, Tool Calls, Subagent Runs | `~/.gemini/antigravity-cli` |
+| Antigravity CLI (`agy`) | Sessions, Turns, tokens, Tool Calls, Subagent Runs | `~/.gemini/antigravity-cli`, and `~/.config/orca/antigravity-chat` for chats run in Orca |
 | T3 Code | Threads, subagent status, pull request state, Claude Code Turn Failures | `~/.t3/userdata/statev2.sqlite` |
 | Orca | Threads, worker lineage, opened pull requests | `~/.config/orca` |
 
@@ -67,7 +67,7 @@ The database lives at `$XDG_DATA_HOME/agent-usage-dashboard/dashboard.sqlite` (b
 
 ## Configuration
 
-`config.json` holds the defaults: where each Source keeps its records (`sources`), where tools put managed checkouts (`checkoutLayouts`), and `projectAliases`. Don't edit `config.json` for machine-specific settings—put overrides in `config.local.json` next to it (git-ignored), which is merged over the defaults key by key.
+`config.json` holds the defaults: where each Source keeps its records (`sources`; Antigravity's `conversations` can be one folder or a list), where tools put managed checkouts (`checkoutLayouts`), `projectAliases`, and `projectFolders`. Don't edit `config.json` for machine-specific settings—put overrides in `config.local.json` next to it (git-ignored), which is merged over the defaults key by key.
 
 ```json
 {
@@ -87,6 +87,7 @@ The database lives at `$XDG_DATA_HOME/agent-usage-dashboard/dashboard.sqlite` (b
 
 - **`checkoutLayouts`** lets a Session in a managed checkout count toward its repository even after the folder is deleted. In `path`, `{root}` is the repository folder a worktree sits inside (for example `{root}/.claude/worktrees`), `{project}` is a folder named after the repository (for example `~/.t3/worktrees/{project}`), and `*` matches any single folder. Override a default layout, add one for another tool, or set a layout to `null` to disable it.
 - **`projectAliases`** counts a renamed repository as one Project: list earlier names under the current name. Names that differ only in case are merged automatically. Both rules apply to Sessions and pull request repositories from the next import on.
+- **`projectFolders`** counts every Session below a folder as one Project, such as a tool's scratch folders. A repository inside still counts as its own Project; to take those in too, for example for evaluation runs that each clone a repository, write the folder as an object: `"projectFolders": { "my-evals": [{ "path": "~/evals", "includeRepositories": true }] }`. This also regroups Sessions already imported.
 - **Environment variables**:
   - `AGENT_USAGE_DASHBOARD_CONFIG` — path to a local config file instead of `config.local.json`
   - `AGENT_USAGE_DASHBOARD_HOME` — home directory that `~` expands to in source paths

@@ -70,7 +70,7 @@ function handle(request: Request): Response | Promise<Response> {
 async function transcript(id: string): Promise<Response> {
   const file = queries.transcriptPath(id);
   if (!file) return json({ available: false, messages: [] });
-  const allowedRoots = [paths.claudeProjects, paths.codexSessions, paths.agyConversations].map((root) => resolve(root));
+  const allowedRoots = [paths.claudeProjects, paths.codexSessions, ...paths.agyConversations].map((root) => resolve(root));
   const target = resolve(file);
   if (!allowedRoots.some((root) => target.startsWith(`${root}/`))) return json({ error: "outside session folders" }, 403);
   return json(await readTranscript(target, id.startsWith("codex:") ? "codex" : id.startsWith("agy:") ? "agy" : "claude"));
